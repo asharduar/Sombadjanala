@@ -1,0 +1,306 @@
+{
+  "entities": {
+    "Article": {
+      "title": "Article",
+      "description": "A Bengali (with optional English) news article managed through Draft, Approval, Scheduled, and Published stages.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "titleEn": { "type": "string", "maxLength": 240 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 160, "pattern": "^[a-z0-9-]+$" },
+        "summary": { "type": "string", "maxLength": 700 },
+        "summaryEn": { "type": "string", "maxLength": 700 },
+        "content": { "type": "string", "maxLength": 30000 },
+        "contentEn": { "type": "string", "maxLength": 30000 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "bangladesh",
+            "international",
+            "politics",
+            "economy",
+            "business",
+            "sports",
+            "technology",
+            "education",
+            "entertainment",
+            "health",
+            "weather",
+            "special-reports"
+          ]
+        },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "pending_approval", "scheduled", "published", "rejected", "unpublished"]
+        },
+        "featured": { "type": "boolean" },
+        "isBreaking": { "type": "boolean" },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "imageCaption": { "type": "string", "maxLength": 300 },
+        "imageSource": { "type": "string", "maxLength": 200 },
+        "imageLicense": { "type": "string", "maxLength": 200 },
+        "isAiIllustration": { "type": "boolean" },
+        "videoUrl": { "type": "string", "maxLength": 1000 },
+        "videoCredit": { "type": "string", "maxLength": 240 },
+        "sourceName": { "type": "string", "maxLength": 160 },
+        "sourceUrl": { "type": "string", "maxLength": 1000 },
+        "tags": { "type": "array", "description": "Up to 10 short topic tags" },
+        "socialCaption": { "type": "string", "maxLength": 1500 },
+        "verificationNote": { "type": "string", "maxLength": 1200 },
+        "scheduledAt": { "type": "string", "maxLength": 64 },
+        "publishedAt": { "type": "string", "maxLength": 64 },
+        "readTimeMinutes": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "slug", "summary", "content", "category", "authorName", "authorUid", "status", "featured", "isBreaking", "isAiIllustration", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Public news section category.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "pattern": "^[a-z0-9-]+$", "maxLength": 64 },
+        "nameBn": { "type": "string", "maxLength": 80 },
+        "nameEn": { "type": "string", "maxLength": 80 },
+        "descriptionBn": { "type": "string", "maxLength": 300 },
+        "order": { "type": "number" },
+        "enabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "nameBn", "nameEn", "order", "enabled"]
+    },
+    "NewsSource": {
+      "title": "NewsSource",
+      "description": "Configured RSS feed or news API source for automated discovery.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 140 },
+        "feedUrl": { "type": "string", "maxLength": 1000 },
+        "websiteUrl": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string", "maxLength": 64 },
+        "region": { "type": "string", "enum": ["bangladesh", "international"] },
+        "language": { "type": "string", "enum": ["bn", "en"] },
+        "enabled": { "type": "boolean" },
+        "fetchIntervalMinutes": { "type": "number" },
+        "lastFetchedAt": { "type": "string", "maxLength": 64 },
+        "lastStatus": { "type": "string", "enum": ["idle", "ok", "error"] },
+        "lastError": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "feedUrl", "region", "language", "enabled", "fetchIntervalMinutes", "createdAt", "updatedAt"]
+    },
+    "InboxItem": {
+      "title": "InboxItem",
+      "description": "Collected RSS story awaiting AI synthesis or dismissal.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 300 },
+        "link": { "type": "string", "maxLength": 1000 },
+        "dedupeKey": { "type": "string", "maxLength": 128 },
+        "sourceId": { "type": "string", "maxLength": 128 },
+        "sourceName": { "type": "string", "maxLength": 140 },
+        "publishedAt": { "type": "string", "maxLength": 64 },
+        "snippet": { "type": "string", "maxLength": 2000 },
+        "region": { "type": "string", "enum": ["bangladesh", "international"] },
+        "suggestedCategory": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["new", "generated", "ignored"] },
+        "generatedArticleId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "link", "dedupeKey", "sourceName", "region", "status", "createdAt", "updatedAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Authorized photo or editorial illustration metadata.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "url": { "type": "string", "maxLength": 1000 },
+        "source": { "type": "string", "maxLength": 200 },
+        "license": { "type": "string", "maxLength": 200 },
+        "caption": { "type": "string", "maxLength": 400 },
+        "isAiIllustration": { "type": "boolean" },
+        "uploadedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "url", "source", "license", "isAiIllustration", "uploadedBy", "createdAt"]
+    },
+    "PublicSiteSettings": {
+      "title": "PublicSiteSettings",
+      "description": "Publicly readable website branding, SEO, and contact settings.",
+      "type": "object",
+      "properties": {
+        "siteNameBn": { "type": "string", "maxLength": 100 },
+        "siteNameEn": { "type": "string", "maxLength": 100 },
+        "taglineBn": { "type": "string", "maxLength": 200 },
+        "taglineEn": { "type": "string", "maxLength": 200 },
+        "seoDescriptionBn": { "type": "string", "maxLength": 320 },
+        "seoDescriptionEn": { "type": "string", "maxLength": 320 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "officeAddressBn": { "type": "string", "maxLength": 300 },
+        "facebookUrl": { "type": "string", "maxLength": 500 },
+        "youtubeUrl": { "type": "string", "maxLength": 500 },
+        "twitterUrl": { "type": "string", "maxLength": 500 },
+        "editorNoteBn": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteNameBn", "siteNameEn", "taglineBn"]
+    },
+    "AutomationConfig": {
+      "title": "AutomationConfig",
+      "description": "Admin-only AI news collection, writing, and publishing automation settings.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "publishingMode": { "type": "string", "enum": ["draft", "approval", "scheduled"] },
+        "fetchIntervalMinutes": { "type": "number" },
+        "maxStoriesPerRun": { "type": "number" },
+        "regionFilter": { "type": "string", "enum": ["all", "bangladesh", "international"] },
+        "writingLanguage": { "type": "string", "enum": ["bn", "bn_en"] },
+        "articleLength": { "type": "string", "enum": ["short", "standard", "detailed"] },
+        "duplicateDetection": { "type": "boolean" },
+        "requireApproval": { "type": "boolean" },
+        "facebookAutoQueue": { "type": "boolean" },
+        "youtubeEnabled": { "type": "boolean" },
+        "defaultScheduleDelayMinutes": { "type": "number" },
+        "lastRunAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enabled", "publishingMode", "fetchIntervalMinutes", "maxStoriesPerRun", "duplicateDetection", "requireApproval"]
+    },
+    "SocialPost": {
+      "title": "SocialPost",
+      "description": "Facebook Page post queue and publishing log (YouTube disabled in Phase 1).",
+      "type": "object",
+      "properties": {
+        "articleId": { "type": "string", "maxLength": 128 },
+        "articleTitle": { "type": "string", "maxLength": 240 },
+        "articleSlug": { "type": "string", "maxLength": 160 },
+        "platform": { "type": "string", "enum": ["facebook", "youtube"] },
+        "caption": { "type": "string", "maxLength": 2000 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "linkUrl": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["draft", "scheduled", "published", "failed", "manual_ready"] },
+        "scheduledAt": { "type": "string", "maxLength": 64 },
+        "publishedAt": { "type": "string", "maxLength": 64 },
+        "externalPostId": { "type": "string", "maxLength": 200 },
+        "errorMessage": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["articleId", "articleTitle", "platform", "caption", "status", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable editorial and automation activity log.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "maxLength": 160 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "targetType": { "type": "string", "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["success", "warning", "error", "info"] },
+        "details": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "actorEmail", "actorUid", "status", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin/editor registry document.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "editor"] },
+        "addedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolated to owner and admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["reader", "editor", "super_admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Reader inquiry submitted from the public Contact page.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["new", "read", "replied"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "subject", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "News articles; public read only when status == 'published', admin full access."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "News categories; public read, admin write."
+    },
+    "/sources/{sourceId}": {
+      "schema": { "$ref": "#/entities/NewsSource" },
+      "description": "RSS/API news sources; admin only."
+    },
+    "/inboxItems/{itemId}": {
+      "schema": { "$ref": "#/entities/InboxItem" },
+      "description": "Collected RSS story items; admin only."
+    },
+    "/mediaLibrary/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Media assets with source and license tracking; admin only."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PublicSiteSettings" },
+      "description": "Public website branding, SEO, and contact configuration."
+    },
+    "/automationSettings/{configId}": {
+      "schema": { "$ref": "#/entities/AutomationConfig" },
+      "description": "Admin-only automation engine configuration."
+    },
+    "/socialPosts/{postId}": {
+      "schema": { "$ref": "#/entities/SocialPost" },
+      "description": "Facebook Page publishing queue and status records."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Immutable admin and automation activity logs."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin and editor role registry."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles with PII restricted to owner and admin."
+    },
+    "/contactMessages/{msgId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Publicly submitted reader messages; admin read/manage."
+    }
+  }
+}

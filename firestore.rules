@@ -1,0 +1,458 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Identity & Validation Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return isVerified() && request.auth.token.email == 'shesirmahmud@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSuperAdmin();
+    }
+
+    function isValidCategorySlug(cat) {
+      return cat in [
+        'bangladesh',
+        'international',
+        'politics',
+        'economy',
+        'business',
+        'sports',
+        'technology',
+        'education',
+        'entertainment',
+        'health',
+        'weather',
+        'special-reports'
+      ];
+    }
+
+    function isValidArticleStatus(st) {
+      return st in ['draft', 'pending_approval', 'scheduled', 'published', 'rejected', 'unpublished'];
+    }
+
+    function optStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function optNum(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidTagList(data) {
+      return !('tags' in data) || (
+        data.tags is list &&
+        data.tags.size() <= 10 &&
+        (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 60))
+      );
+    }
+
+    // Entity Validation Helpers (called on both create and update)
+    function isValidArticle(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 240 &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 160 && data.slug.matches('^[a-z0-9-]+$') &&
+        data.summary is string && data.summary.size() <= 700 &&
+        data.content is string && data.content.size() <= 30000 &&
+        isValidCategorySlug(data.category) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120 &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        isValidArticleStatus(data.status) &&
+        data.featured is bool &&
+        data.isBreaking is bool &&
+        data.isAiIllustration is bool &&
+        optStr(data, 'titleEn', 240) &&
+        optStr(data, 'summaryEn', 700) &&
+        optStr(data, 'contentEn', 30000) &&
+        optStr(data, 'imageUrl', 1000) &&
+        optStr(data, 'imageCaption', 300) &&
+        optStr(data, 'imageSource', 200) &&
+        optStr(data, 'imageLicense', 200) &&
+        optStr(data, 'videoUrl', 1000) &&
+        optStr(data, 'videoCredit', 240) &&
+        optStr(data, 'sourceName', 160) &&
+        optStr(data, 'sourceUrl', 1000) &&
+        optStr(data, 'socialCaption', 1500) &&
+        optStr(data, 'verificationNote', 1200) &&
+        optStr(data, 'scheduledAt', 64) &&
+        optStr(data, 'publishedAt', 64) &&
+        optNum(data, 'readTimeMinutes', 1, 60) &&
+        isValidTagList(data) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 64 && data.slug.matches('^[a-z0-9-]+$') &&
+        data.nameBn is string && data.nameBn.size() >= 1 && data.nameBn.size() <= 80 &&
+        data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80 &&
+        optStr(data, 'descriptionBn', 300) &&
+        data.order is number && data.order >= 0 && data.order <= 200 &&
+        data.enabled is bool &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidSource(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+        data.feedUrl is string && data.feedUrl.size() >= 8 && data.feedUrl.size() <= 1000 &&
+        optStr(data, 'websiteUrl', 1000) &&
+        optStr(data, 'category', 64) &&
+        data.region in ['bangladesh', 'international'] &&
+        data.language in ['bn', 'en'] &&
+        data.enabled is bool &&
+        data.fetchIntervalMinutes is number && data.fetchIntervalMinutes >= 5 && data.fetchIntervalMinutes <= 1440 &&
+        optStr(data, 'lastFetchedAt', 64) &&
+        (!('lastStatus' in data) || data.lastStatus in ['idle', 'ok', 'error']) &&
+        optStr(data, 'lastError', 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInboxItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+        data.link is string && data.link.size() >= 8 && data.link.size() <= 1000 &&
+        data.dedupeKey is string && data.dedupeKey.size() >= 4 && data.dedupeKey.size() <= 128 &&
+        optStr(data, 'sourceId', 128) &&
+        data.sourceName is string && data.sourceName.size() >= 1 && data.sourceName.size() <= 140 &&
+        optStr(data, 'publishedAt', 64) &&
+        optStr(data, 'snippet', 2000) &&
+        data.region in ['bangladesh', 'international'] &&
+        optStr(data, 'suggestedCategory', 64) &&
+        data.status in ['new', 'generated', 'ignored'] &&
+        optStr(data, 'generatedArticleId', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMedia(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.url is string && data.url.size() >= 4 && data.url.size() <= 1000 &&
+        data.source is string && data.source.size() >= 1 && data.source.size() <= 200 &&
+        data.license is string && data.license.size() >= 1 && data.license.size() <= 200 &&
+        optStr(data, 'caption', 400) &&
+        data.isAiIllustration is bool &&
+        data.uploadedBy is string && data.uploadedBy.size() >= 1 && data.uploadedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.siteNameBn is string && data.siteNameBn.size() >= 1 && data.siteNameBn.size() <= 100 &&
+        data.siteNameEn is string && data.siteNameEn.size() >= 1 && data.siteNameEn.size() <= 100 &&
+        data.taglineBn is string && data.taglineBn.size() >= 1 && data.taglineBn.size() <= 200 &&
+        optStr(data, 'taglineEn', 200) &&
+        optStr(data, 'seoDescriptionBn', 320) &&
+        optStr(data, 'seoDescriptionEn', 320) &&
+        optStr(data, 'contactEmail', 160) &&
+        optStr(data, 'officeAddressBn', 300) &&
+        optStr(data, 'facebookUrl', 500) &&
+        optStr(data, 'youtubeUrl', 500) &&
+        optStr(data, 'twitterUrl', 500) &&
+        optStr(data, 'editorNoteBn', 500) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidAutomationConfig(data) {
+      return data.enabled is bool &&
+        data.publishingMode in ['draft', 'approval', 'scheduled'] &&
+        data.fetchIntervalMinutes is number && data.fetchIntervalMinutes >= 15 && data.fetchIntervalMinutes <= 1440 &&
+        data.maxStoriesPerRun is number && data.maxStoriesPerRun >= 1 && data.maxStoriesPerRun <= 25 &&
+        (!('regionFilter' in data) || data.regionFilter in ['all', 'bangladesh', 'international']) &&
+        (!('writingLanguage' in data) || data.writingLanguage in ['bn', 'bn_en']) &&
+        (!('articleLength' in data) || data.articleLength in ['short', 'standard', 'detailed']) &&
+        data.duplicateDetection is bool &&
+        data.requireApproval is bool &&
+        (!('facebookAutoQueue' in data) || data.facebookAutoQueue is bool) &&
+        (!('youtubeEnabled' in data) || data.youtubeEnabled is bool) &&
+        optNum(data, 'defaultScheduleDelayMinutes', 0, 10080) &&
+        optStr(data, 'lastRunAt', 64) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidSocialPost(data) {
+      return data.articleId is string && data.articleId.size() >= 1 && data.articleId.size() <= 128 &&
+        data.articleTitle is string && data.articleTitle.size() >= 1 && data.articleTitle.size() <= 240 &&
+        optStr(data, 'articleSlug', 160) &&
+        data.platform in ['facebook', 'youtube'] &&
+        data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 2000 &&
+        optStr(data, 'imageUrl', 1000) &&
+        optStr(data, 'linkUrl', 1000) &&
+        data.status in ['draft', 'scheduled', 'published', 'failed', 'manual_ready'] &&
+        optStr(data, 'scheduledAt', 64) &&
+        optStr(data, 'publishedAt', 64) &&
+        optStr(data, 'externalPostId', 200) &&
+        optStr(data, 'errorMessage', 600) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.action is string && data.action.size() >= 1 && data.action.size() <= 160 &&
+        data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160 &&
+        data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+        optStr(data, 'targetType', 80) &&
+        optStr(data, 'targetId', 128) &&
+        data.status in ['success', 'warning', 'error', 'info'] &&
+        optStr(data, 'details', 1000) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        optStr(data, 'displayName', 120) &&
+        data.role in ['super_admin', 'editor'] &&
+        optStr(data, 'addedBy', 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['reader', 'editor', 'super_admin'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 200 &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 3000 &&
+        data.status in ['new', 'read', 'replied'] &&
+        data.createdAt is timestamp;
+    }
+
+    // 1. Articles: Public reads strictly limited to status == 'published'
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(articleId) &&
+        isValidArticle(incoming()) &&
+        incoming().keys().hasAll(['title', 'slug', 'summary', 'content', 'category', 'authorName', 'authorUid', 'status', 'featured', 'isBreaking', 'isAiIllustration', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'titleEn', 'slug', 'summary', 'summaryEn', 'content', 'contentEn', 'category', 'authorName', 'authorUid', 'status', 'featured', 'isBreaking', 'imageUrl', 'imageCaption', 'imageSource', 'imageLicense', 'isAiIllustration', 'videoUrl', 'videoCredit', 'sourceName', 'sourceUrl', 'tags', 'socialCaption', 'verificationNote', 'scheduledAt', 'publishedAt', 'readTimeMinutes', 'createdAt', 'updatedAt']) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(articleId) &&
+        isValidArticle(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'titleEn', 'slug', 'summary', 'summaryEn', 'content', 'contentEn', 'category', 'authorName', 'status', 'featured', 'isBreaking', 'imageUrl', 'imageCaption', 'imageSource', 'imageLicense', 'isAiIllustration', 'videoUrl', 'videoCredit', 'sourceName', 'sourceUrl', 'tags', 'socialCaption', 'verificationNote', 'scheduledAt', 'publishedAt', 'readTimeMinutes', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(articleId);
+    }
+
+    // 2. Categories: Public read, Admin write
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+        isValidId(categoryId) &&
+        isValidCategory(incoming()) &&
+        incoming().keys().hasAll(['slug', 'nameBn', 'nameEn', 'order', 'enabled']) &&
+        incoming().keys().hasOnly(['slug', 'nameBn', 'nameEn', 'descriptionBn', 'order', 'enabled', 'updatedAt']);
+      allow update: if isAdmin() &&
+        isValidId(categoryId) &&
+        isValidCategory(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'nameBn', 'nameEn', 'descriptionBn', 'order', 'enabled', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // 3. News Sources (Admin Only)
+    match /sources/{sourceId} {
+      allow get: if isAdmin() && isValidId(sourceId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(sourceId) &&
+        isValidSource(incoming()) &&
+        incoming().keys().hasAll(['name', 'feedUrl', 'region', 'language', 'enabled', 'fetchIntervalMinutes', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'feedUrl', 'websiteUrl', 'category', 'region', 'language', 'enabled', 'fetchIntervalMinutes', 'lastFetchedAt', 'lastStatus', 'lastError', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(sourceId) &&
+        isValidSource(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'feedUrl', 'websiteUrl', 'category', 'region', 'language', 'enabled', 'fetchIntervalMinutes', 'lastFetchedAt', 'lastStatus', 'lastError', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(sourceId);
+    }
+
+    // 4. RSS News Inbox Items (Admin Only)
+    match /inboxItems/{itemId} {
+      allow get: if isAdmin() && isValidId(itemId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(itemId) &&
+        isValidInboxItem(incoming()) &&
+        incoming().keys().hasAll(['title', 'link', 'dedupeKey', 'sourceName', 'region', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'link', 'dedupeKey', 'sourceId', 'sourceName', 'publishedAt', 'snippet', 'region', 'suggestedCategory', 'status', 'generatedArticleId', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(itemId) &&
+        isValidInboxItem(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'suggestedCategory', 'generatedArticleId', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // 5. Media Library (Admin Only)
+    match /mediaLibrary/{mediaId} {
+      allow get: if isAdmin() && isValidId(mediaId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(mediaId) &&
+        isValidMedia(incoming()) &&
+        incoming().keys().hasAll(['title', 'url', 'source', 'license', 'isAiIllustration', 'uploadedBy', 'createdAt']) &&
+        incoming().keys().hasOnly(['title', 'url', 'source', 'license', 'caption', 'isAiIllustration', 'uploadedBy', 'createdAt']) &&
+        incoming().uploadedBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow delete: if isAdmin() && isValidId(mediaId);
+    }
+
+    // 6. Public Site Settings (Public read ONLY on 'site' document)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'site' || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(settingId) &&
+        isValidSiteSettings(incoming()) &&
+        incoming().keys().hasAll(['siteNameBn', 'siteNameEn', 'taglineBn']) &&
+        incoming().keys().hasOnly(['siteNameBn', 'siteNameEn', 'taglineBn', 'taglineEn', 'seoDescriptionBn', 'seoDescriptionEn', 'contactEmail', 'officeAddressBn', 'facebookUrl', 'youtubeUrl', 'twitterUrl', 'editorNoteBn', 'updatedAt']);
+      allow update: if isAdmin() &&
+        isValidId(settingId) &&
+        isValidSiteSettings(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['siteNameBn', 'siteNameEn', 'taglineBn', 'taglineEn', 'seoDescriptionBn', 'seoDescriptionEn', 'contactEmail', 'officeAddressBn', 'facebookUrl', 'youtubeUrl', 'twitterUrl', 'editorNoteBn', 'updatedAt']);
+    }
+
+    // 7. Automation Settings (Admin Only)
+    match /automationSettings/{configId} {
+      allow get: if isAdmin() && isValidId(configId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(configId) &&
+        isValidAutomationConfig(incoming()) &&
+        incoming().keys().hasAll(['enabled', 'publishingMode', 'fetchIntervalMinutes', 'maxStoriesPerRun', 'duplicateDetection', 'requireApproval']) &&
+        incoming().keys().hasOnly(['enabled', 'publishingMode', 'fetchIntervalMinutes', 'maxStoriesPerRun', 'regionFilter', 'writingLanguage', 'articleLength', 'duplicateDetection', 'requireApproval', 'facebookAutoQueue', 'youtubeEnabled', 'defaultScheduleDelayMinutes', 'lastRunAt', 'updatedAt']);
+      allow update: if isAdmin() &&
+        isValidId(configId) &&
+        isValidAutomationConfig(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'publishingMode', 'fetchIntervalMinutes', 'maxStoriesPerRun', 'regionFilter', 'writingLanguage', 'articleLength', 'duplicateDetection', 'requireApproval', 'facebookAutoQueue', 'youtubeEnabled', 'defaultScheduleDelayMinutes', 'lastRunAt', 'updatedAt']);
+    }
+
+    // 8. Social Posts Queue & Status (Admin Only)
+    match /socialPosts/{postId} {
+      allow get: if isAdmin() && isValidId(postId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(postId) &&
+        isValidSocialPost(incoming()) &&
+        incoming().keys().hasAll(['articleId', 'articleTitle', 'platform', 'caption', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['articleId', 'articleTitle', 'articleSlug', 'platform', 'caption', 'imageUrl', 'linkUrl', 'status', 'scheduledAt', 'publishedAt', 'externalPostId', 'errorMessage', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(postId) &&
+        isValidSocialPost(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'imageUrl', 'linkUrl', 'status', 'scheduledAt', 'publishedAt', 'externalPostId', 'errorMessage', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(postId);
+    }
+
+    // 9. Activity Logs (Admin read/create only; immutable)
+    match /activityLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(logId) &&
+        isValidActivityLog(incoming()) &&
+        incoming().keys().hasAll(['action', 'actorEmail', 'actorUid', 'status', 'createdAt']) &&
+        incoming().keys().hasOnly(['action', 'actorEmail', 'actorUid', 'targetType', 'targetId', 'status', 'details', 'createdAt']) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+    }
+
+    // 10. Admin Users Registry (Locked strictly to single Super Admin owner)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 11. Users (PII Isolation: Owner or Admin only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isVerified() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().role == 'reader' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isSuperAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt'])) ||
+          (isVerified() && request.auth.uid == userId && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+    }
+
+    // 12. Contact Messages (Public submit, Admin manage)
+    match /contactMessages/{msgId} {
+      allow get: if isAdmin() && isValidId(msgId);
+      allow list: if isAdmin();
+      allow create: if isValidId(msgId) &&
+        isValidContactMessage(incoming()) &&
+        incoming().keys().hasAll(['name', 'email', 'subject', 'message', 'status', 'createdAt']) &&
+        incoming().keys().hasOnly(['name', 'email', 'subject', 'message', 'status', 'createdAt']) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(msgId) &&
+        isValidContactMessage(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(msgId);
+    }
+  }
+}

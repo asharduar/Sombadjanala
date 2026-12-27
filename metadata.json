@@ -1,0 +1,8 @@
+{
+  "name": "Remix সংবাদ জানালা (Sangbad Janala)",
+  "description": "দেশ ও বিশ্বের খবর, সহজ ভাষায় — আধুনিক বাংলা ডিজিটাল সংবাদপত্র ও এআই সংবাদ অটোমেশন প্ল্যাটফর্ম।",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
