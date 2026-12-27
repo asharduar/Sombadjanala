@@ -432,6 +432,22 @@ async function buildSeoMetaBlock(req: Request, reqPath: string): Promise<string>
     title = 'সর্বশেষ সংবাদ — সংবাদ জানালা';
     description = 'বাংলাদেশ ও বিশ্বের সর্বশেষ প্রকাশিত সংবাদ একসাথে পড়ুন সংবাদ জানালায়।';
     canonicalUrl = `${base}/latest`;
+  } else if (reqPath === '/about') {
+    title = 'আমাদের সম্পর্কে — সংবাদ জানালা';
+    description = 'সংবাদ জানালার সম্পাদকীয় নীতিমালা, লক্ষ্য এবং নির্ভরযোগ্য সাংবাদিকতার মানদণ্ড।';
+    canonicalUrl = `${base}/about`;
+  } else if (reqPath === '/contact') {
+    title = 'যোগাযোগ — সংবাদ জানালা';
+    description = 'সংবাদ সংশোধনী, পরামর্শ বা সাধারণ যেকোনো বিষয়ে সংবাদ জানালার সম্পাদকীয় ডেস্কের সাথে যোগাযোগ করুন।';
+    canonicalUrl = `${base}/contact`;
+  } else if (reqPath === '/privacy') {
+    title = 'গোপনীয়তা নীতি — সংবাদ জানালা';
+    description = 'সংবাদ জানালার পাঠক গোপনীয়তা নীতি ও তথ্য সুরক্ষা বিবরণী।';
+    canonicalUrl = `${base}/privacy`;
+  } else if (reqPath === '/terms') {
+    title = 'ব্যবহারের শর্তাবলি — সংবাদ জানালা';
+    description = 'সংবাদ জানালা ওয়েবসাইট ব্যবহারের শর্তাবলি এবং কপিরাইট নীতিমালা।';
+    canonicalUrl = `${base}/terms`;
   }
 
   return [
